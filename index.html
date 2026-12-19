@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAST Z: SURVIVAL SHOOTER SERVER 405</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--panel:#120c0c;--panel2:#1e1313;--line:#4a1a1a;--tx:#f1e9d6;--mut:#a8977a;--acc:#e0b030;--red:#d4202f;--good:#7fd18b;--bad:#ff5a5f;
+--c0:#e0b030;--c1:#e0323c;--c2:#f1e9d6;--c3:#e8802a;
+--k0:#d4202f;--k1:#e0b030;--k2:#7d1420;--k3:#f3d675;--k4:#a8741a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Bahnschrift,"Segoe UI",system-ui,sans-serif}
+.num,td.n,.kpi b{font-variant-numeric:tabular-nums}
+header{background:linear-gradient(90deg,#3a0a0f,#000 60%);border-bottom:2px solid var(--red)!important;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0;font-weight:700;color:var(--acc);letter-spacing:.02em}
+h2{font-size:15px;margin:0 0 10px;font-weight:600}
+main{padding:20px 24px;max-width:1500px;margin:auto;display:grid;gap:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+button,select,input{font:inherit;color:var(--tx);background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#drop{border:2px dashed var(--line);border-radius:6px;padding:40px 20px;text-align:center;color:var(--mut)}
+#drop.over{border-color:var(--acc);color:var(--tx)}
+#drop p{margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.kpi{border-left:3px solid var(--red)}.kpi.main{border-left-color:var(--acc)}.kpi small{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+.kpi span{display:block;color:var(--mut);font-size:12px}
+.kpi b{font-size:22px;font-weight:600}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.slot{display:flex;gap:4px}.slot input{flex:1;min-width:0;border-top:3px solid var(--sc)}
+.cmp{width:100%;border-collapse:collapse}
+.cmp th,.cmp td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right}
+.cmp th:first-child,.cmp td:first-child{text-align:left;color:var(--mut)}
+.cmp th{font-weight:600}
+.best{color:var(--acc);font-weight:600}
+.bar{display:flex;height:12px;border-radius:3px;overflow:hidden;background:var(--panel2);min-width:120px}
+.bar i{display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:12px;margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.filters{display:grid;grid-template-columns:2fr repeat(5,1fr);gap:10px;margin-bottom:12px}
+.filters label{display:grid;gap:3px;color:var(--mut);font-size:12px}
+.filters input,.filters select{width:100%}
+.wrap{overflow-x:auto}
+table.pl{width:100%;border-collapse:collapse;white-space:nowrap}
+.pl th{position:sticky;top:0;background:var(--panel);text-align:left;padding:8px 10px;border-bottom:2px solid var(--line);cursor:pointer;user-select:none}
+.pl th.n,.pl td.n{text-align:right}
+.pl th.on{color:var(--acc)}.pl tbody tr:hover{background:#2a0f12!important}button:hover{border-color:var(--red)!important}
+.pl td{padding:6px 10px;border-bottom:1px solid var(--line)}
+.pl tbody tr{cursor:pointer}.pl tbody tr:hover{background:var(--panel2)}
+.pl tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.up{color:var(--good)}.dn{color:var(--bad)}.na{color:var(--mut)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;color:var(--mut)}
+.hide{display:none!important}
+.note{color:var(--mut);font-size:12px}
+@media(max-width:900px){.slots{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr 1fr}main,header{padding-left:12px;padding-right:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>LAST Z: SURVIVAL SHOOTER SERVER 405</h1><div class="note" id="meta">No file loaded · made by Just A Painting</div></div>
+  <div class="row">
+    <input type="file" id="file" accept=".csv,text/csv" class="hide">
+    <button id="pick">Load CSV</button>
+  </div>
+</header>
+<main>
+  <section id="drop" class="panel">
+    <h2>Drop <code>lastz_players_enriched.csv</code> here</h2>
+    <p>or use <b>Load CSV</b> above. The file is read in your browser and never uploaded.</p>
+    <p class="note">Expected columns: uid, name, alliance, alliance_name, peak_power, kills, hq_level, power_delta_30d, kills_delta_30d and the rest of the collect_players.py export.</p>
+    <p id="err" class="dn"></p>
+  </section>
+  <div id="app" class="hide" style="display:grid;gap:20px">
+    <section class="kpis" id="kpis"></section>
+    <section class="panel">
+      <h2>Compare players</h2>
+      <div class="slots" id="slots"></div>
+      <div class="wrap" id="cmp"></div>
+    </section>
+    <section class="panel">
+      <h2>Alliances <span class="note" id="acount"></span></h2>
+      <div class="wrap"><table class="pl"><thead id="athead"></thead><tbody id="atbody"></tbody></table></div>
+    </section>
+    <section class="panel">
+      <h2>Players <span class="note" id="count"></span></h2>
+      <div class="filters">
+        <label>Search name, uid or alliance<input id="q" type="search" placeholder="Start typing"></label>
+        <label>Alliance<select id="fa"><option value="">All alliances</option></select></label>
+        <label>Min HQ<input id="fh" inputmode="numeric" placeholder="e.g. 26"></label>
+        <label>Min peak power<input id="fp" placeholder="e.g. 50m"></label>
+        <label>Min kills<input id="fk" placeholder="e.g. 100k"></label>
+        <label>Min VIP level<input id="fv" inputmode="numeric" placeholder="e.g. 10"></label>
+      </div>
+      <div class="wrap"><table class="pl"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+      <div class="pager"><button id="prev">Previous</button><span id="pg"></span><button id="next">Next</button></div>
+    </section>
+  </div>
+</main>
+<datalist id="plist"></datalist>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const NUM=['peak_power','buildings','science','heroes','vehicle','peak_army','hq_level','kills','troops_lost','battles_won','battles_lost','vip_level','power_delta_30d','kills_delta_30d','hist_days'];
+const COLS=[['rank','Rank',1],['name','Name'],['ally','Alliance'],['hq_level','HQ',1],['peak_power','Peak power',1],['kills','Kills',1],['troops_lost','Troops lost',1],['win','Win rate',1],['vip_level','VIP',1],['kills_delta_30d','Kills 30d',1]];
+const BREAK=[['buildings','Buildings'],['science','Science'],['heroes','Heroes'],['peak_army','Army'],['vehicle','Vehicle']];
+const SC=['--c0','--c1','--c2','--c3'];
+const PAGE=100;
+const SVS_VICTORIES=9; /* capital battles stat, not in the CSV: edit here when it changes */
+let P=[],byUid=new Map(),view=[],slots=[null,null,null,null],sort={k:'peak_power',d:-1},page=0;
+
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fmt(n,sign){
+  if(n==null||isNaN(n))return '—';
+  const a=Math.abs(n);let s;
+  if(a>=1e9)s=(a/1e9).toFixed(2)+'B';else if(a>=1e6)s=(a/1e6).toFixed(2)+'M';else if(a>=1e3)s=(a/1e3).toFixed(1)+'K';else s=Math.round(a)+'';
+  return (n<0?'-':sign&&n>0?'+':'')+s;
+}
+const pct=n=>n==null?'—':(n*100).toFixed(1)+'%';
+function toNum(v){
+  if(v==null)return null;v=String(v).trim().replace(/[,\s]/g,'');
+  if(v===''||v.toLowerCase()==='nan'||v.toLowerCase()==='none'||v.toLowerCase()==='null')return null;
+  const n=Number(v);return isFinite(n)?n:null;
+}
+function suffixNum(v){
+  v=String(v).trim().toLowerCase().replace(/,/g,'');if(!v)return 0;
+  const m=v.match(/^(\d*\.?\d+)\s*([kmb])?$/);if(!m)return 0;
+  return parseFloat(m[1])*({k:1e3,m:1e6,b:1e9}[m[2]]||1);
+}
+function parseCSV(t){
+  if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);
+  const rows=[];let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===','){r.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';if(r.length>1||r[0]!=='')rows.push(r);r=[]}
+    else f+=c;
+  }
+  if(f!==''||r.length){r.push(f);rows.push(r)}
+  return rows;
+}
+function build(rows){
+  const h=rows[0].map(x=>x.trim().toLowerCase());
+  if(!h.includes('uid')||!h.includes('name'))throw new Error('This does not look like lastz_players_enriched.csv: the uid and name columns are missing.');
+  const seen=new Map();
+  for(const r of rows.slice(1)){
+    const o={};h.forEach((k,i)=>o[k]=r[i]);
+    const p={uid:String(o.uid||'').trim(),name:(o.name||'').trim()||'(unnamed)',server:o.server,alliance:(o.alliance||'').trim(),alliance_name:(o.alliance_name||'').trim()};
+    if(!p.uid)continue;
+    NUM.forEach(k=>p[k]=toNum(o[k]));
+    p.ally=p.alliance_name||p.alliance||'—';
+    const bw=p.battles_won||0,bl=p.battles_lost||0;
+    p.win=(p.battles_won==null&&p.battles_lost==null)?null:bw/Math.max(1,bw+bl);
+    seen.set(p.uid,p);
+  }
+  return [...seen.values()];
+}
+function load(list,label,when){
+  P=list;byUid=new Map(P.map(p=>[p.uid,p]));slots=[null,null,null,null];page=0;
+  $('meta').textContent=when?'last updated '+[when.getDate(),when.getMonth()+1,when.getFullYear()%100].map(n=>String(n).padStart(2,'0')).join('.')+' · made by Just A Painting':label+' · made by Just A Painting';
+  const al=[...new Set(P.map(p=>p.ally))].sort((a,b)=>a.localeCompare(b));
+  $('fa').innerHTML='<option value="">All alliances</option>'+al.map(a=>`<option>${esc(a)}</option>`).join('');
+  $('plist').innerHTML=P.map(p=>`<option value="${esc(p.name)} (${esc(p.uid)})">`).join('');
+  $('drop').classList.add('hide');$('app').classList.remove('hide');
+  renderSlots();renderCmp();buildAlliances();apply();
+}
+function readFile(f){
+  if(!f)return;$('err').textContent='';
+  f.text().then(t=>{
+    try{load(build(parseCSV(t)),f.name,new Date(f.lastModified))}
+    catch(e){$('drop').classList.remove('hide');$('err').textContent=e.message}
+  });
+}
+/* KPIs */
+function median(a){if(!a.length)return null;a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2}
+function renderKpis(L){
+  const sum=k=>L.reduce((s,p)=>s+(p[k]||0),0);
+  const pw=sum('peak_power'),ki=sum('kills');
+  const pc=L.filter(p=>p.peak_power!=null).length,kc=L.filter(p=>p.kills!=null).length;
+  const k=[['Total players',L.length.toLocaleString(),1,''],
+    ['Total peak power',fmt(pw),1,'Average '+fmt(pc?pw/pc:null)],
+    ['Total kills',fmt(ki),1,'Average '+fmt(kc?ki/kc:null)],
+    ['SvS Victories',SVS_VICTORIES,0,'']];
+  $('kpis').innerHTML=k.map(x=>`<div class="kpi ${x[2]?'main':''}"><span>${x[0]}</span><b>${x[1]}</b>${x[3]?`<small>${x[3]}</small>`:''}</div>`).join('');
+}
+
+/* Compare */
+let A=new Map(),asort={k:'peak_power',d:-1};
+const PM=[['hq_level','HQ level',v=>v==null?'—':v,1],['peak_power','Peak power',fmt,1],['peak_army','Peak army',fmt,1],['kills','Kills',fmt,1],['troops_lost','Troops lost',fmt,0],['win','Win rate',pct,1],['kills_delta_30d','Kills change 30d',v=>fmt(v,1),1]];
+function addCompare(uid){
+  if(slots.includes(uid))return;
+  const i=slots.indexOf(null);
+  if(i>=0)slots[i]=uid;else{slots.shift();slots.push(uid)}
+  renderSlots();renderCmp();renderRows();
+}
+function slotsHTML(arr,list,ph,lab){
+  return arr.map((v,i)=>`<div class="slot ${list?'':'dd'}" style="--sc:var(${SC[i]})"><input ${list?`list="${list}"`:'autocomplete="off"'} data-i="${i}" placeholder="${ph} ${i+1}" value="${v?esc(lab(v)):''}" aria-label="${ph} ${i+1}"><button data-x="${i}" title="Clear slot" aria-label="Clear slot ${i+1}">×</button></div>`).join('');
+}
+const renderSlots=()=>$('slots').innerHTML=slotsHTML(slots,'plist','Player',u=>byUid.get(u)?.name);
+function cmpTable(sel,M,empty,bk){
+  if(!sel.length)return `<p class="note">${empty}</p>`;
+  let h='<table class="cmp"><thead><tr><th></th>'+sel.map(s=>`<th style="border-bottom:3px solid var(${SC[s.i]})">${esc(s.title)}<div class="note">${esc(s.sub)}</div></th>`).join('')+'</tr></thead><tbody>';
+  const best=(vals,hi)=>{const ok=vals.filter(v=>v!=null);return hi&&ok.length>1&&sel.length>1?Math.max(...ok):null};
+  for(const [k,l,f,hi] of M){
+    const vals=sel.map(s=>s.d[k]),b=best(vals,hi);
+    h+=`<tr><td>${l}</td>`+vals.map(v=>`<td class="num ${b!=null&&v===b?'best':''}">${f(v)}</td>`).join('')+'</tr>';
+  }
+  h+='<tr><td colspan="'+(sel.length+1)+'" style="padding-top:16px;color:var(--tx);font-weight:600">'+bk+'</td></tr>';
+  for(const [k,l] of BREAK){
+    const vals=sel.map(s=>s.d[k]),b=best(vals,1);
+    h+=`<tr><td>${l}</td>`+vals.map(v=>`<td class="num ${b!=null&&v===b?'best':''}">${fmt(v)}</td>`).join('')+'</tr>';
+  }
+  h+='<tr><td>Share of components</td>'+sel.map(s=>{
+    const t=BREAK.reduce((a,[k])=>a+(s.d[k]||0),0);
+    return `<td>${t?`<div class="bar">${BREAK.map(([k,l],j)=>`<i title="${l} ${((s.d[k]||0)/t*100).toFixed(0)}%" style="width:${(s.d[k]||0)/t*100}%;background:var(--k${j})"></i>`).join('')}</div>`:'<span class="na">—</span>'}</td>`;
+  }).join('')+'</tr></tbody></table>';
+  return h+'<div class="legend">'+BREAK.map(([k,l],j)=>`<span><i style="background:var(--k${j})"></i>${l}</span>`).join('')+'<span>Gold marks the best value in a row.</span></div>';
+}
+function renderCmp(){
+  const sel=slots.map((u,i)=>({p:byUid.get(u),i})).filter(x=>x.p).map(({p,i})=>({i,title:p.name,sub:p.ally,d:p}));
+  $('cmp').innerHTML=cmpTable(sel,PM,'Pick up to four players above, or click a row (or its + Compare button) in the table below.','Power breakdown');
+}
+function buildAlliances(){
+  const m=new Map();
+  for(const p of P){if(p.ally==='—')continue;if(!m.has(p.ally))m.set(p.ally,[]);m.get(p.ally).push(p)}
+  A=new Map();
+  for(const [n,L] of m){
+    const cnt=k=>L.filter(p=>p[k]!=null).length,sum=k=>L.reduce((s,p)=>s+(p[k]||0),0);
+    const d={name:n,members:L.length,top:L.reduce((a,b)=>(b.peak_power||0)>(a.peak_power||0)?b:a).name};
+    ['peak_power','peak_army','kills','troops_lost','kills_delta_30d','buildings','science','heroes','vehicle'].forEach(k=>d[k]=cnt(k)?sum(k):null);
+    d.avg_power=cnt('peak_power')?d.peak_power/cnt('peak_power'):null;
+    d.avg_kills=cnt('kills')?d.kills/cnt('kills'):null;
+    d.avg_hq=cnt('hq_level')?sum('hq_level')/cnt('hq_level'):null;
+    const w=sum('battles_won'),l=sum('battles_lost');d.win=(w||l)?w/Math.max(1,w+l):null;
+    A.set(n,d);
+  }
+  renderAlliances();
+}
+
+/* Table */
+function apply(){
+  const q=$('q').value.trim().toLowerCase(),fa=$('fa').value,fh=toNum($('fh').value)||0,fp=suffixNum($('fp').value),fk=suffixNum($('fk').value),fv=toNum($('fv').value)||0;
+  view=P.filter(p=>(!q||p.name.toLowerCase().includes(q)||p.uid.includes(q)||p.ally.toLowerCase().includes(q)||p.alliance.toLowerCase().includes(q))
+    &&(!fa||p.ally===fa)&&(p.hq_level||0)>=fh&&(p.peak_power||0)>=fp&&(p.kills||0)>=fk&&(p.vip_level||0)>=fv);
+  doSort();page=0;renderKpis(view);renderRows();
+  const f=view.length!==P.length;
+  $('count').textContent=f?`(${view.length.toLocaleString()} of ${P.length.toLocaleString()} match; KPIs follow the filter)`:`(${P.length.toLocaleString()})`;
+}
+function doSort(){
+  const {k,d}=sort,txt=['name','uid','ally'].includes(k);
+  view.sort((a,b)=>{
+    let x=a[k],y=b[k];
+    if(txt)return d*String(x).localeCompare(String(y),undefined,{numeric:true});
+    if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
+    return d*(x-y);
+  });
+}
+function renderHead(){
+  $('thead').innerHTML='<tr>'+COLS.map(c=>`<th class="${c[2]?'n':''} ${sort.k===c[0]?'on':''}" data-k="${c[0]}">${c[1]}${sort.k===c[0]?(sort.d>0?' ▲':' ▼'):''}</th>`).join('')+'<th></th></tr>';
+}
+const dl=v=>v==null?'<span class="na">—</span>':`<span class="${v>0?'up':v<0?'dn':''}">${fmt(v,1)}</span>`;
+function renderRows(){
+  renderHead();
+  const pages=Math.max(1,Math.ceil(view.length/PAGE));if(page>=pages)page=pages-1;
+  const rows=view.slice(page*PAGE,page*PAGE+PAGE);
+  $('tbody').innerHTML=rows.map((p,i)=>`<tr data-u="${esc(p.uid)}" class="${slots.includes(p.uid)?'sel':''}"><td class="n na">${page*PAGE+i+1}</td><td>${esc(p.name)}</td><td>${esc(p.ally)}</td><td class="n">${p.hq_level??'—'}</td><td class="n">${fmt(p.peak_power)}</td><td class="n">${fmt(p.kills)}</td><td class="n">${fmt(p.troops_lost)}</td><td class="n">${pct(p.win)}</td><td class="n">${p.vip_level??'—'}</td><td class="n">${dl(p.kills_delta_30d)}</td><td><button data-u="${esc(p.uid)}">+ Compare</button></td></tr>`).join('')||`<tr><td colspan="11" class="na" style="padding:24px;text-align:center">No players match these filters.</td></tr>`;
+  $('pg').textContent=`Page ${page+1} of ${pages}`;
+  $('prev').disabled=page===0;$('next').disabled=page>=pages-1;
+}
+
+/* Events */
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>readFile(e.target.files[0]);
+['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over')}));
+['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over')}));
+document.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
+['q','fa','fh','fp','fk','fv'].forEach(id=>$(id).addEventListener('input',apply));
+$('thead').onclick=e=>{
+  const k=e.target.closest('th')?.dataset.k;if(!k||k==='rank')return;
+  sort=sort.k===k?{k,d:-sort.d}:{k,d:['name','ally'].includes(k)?1:-1};
+  doSort();page=0;renderRows();
+};
+$('tbody').onclick=e=>{const u=e.target.closest('[data-u]')?.dataset.u;if(u)addCompare(u)};
+$('prev').onclick=()=>{page--;renderRows()};
+$('next').onclick=()=>{page++;renderRows()};
+$('slots').onchange=e=>{
+  const i=e.target.dataset.i;if(i==null)return;
+  const v=e.target.value.trim(),m=v.match(/\(([^()]+)\)\s*$/);
+  let p=m&&byUid.get(m[1]);
+  if(!p&&v){const l=v.toLowerCase();p=P.find(x=>x.name.toLowerCase()===l||x.uid===v)}
+  slots[i]=p&&!slots.some((u,j)=>u===p.uid&&j!=i)?p.uid:null;
+  renderSlots();renderCmp();renderRows();
+};
+$('slots').onclick=e=>{const i=e.target.dataset.x;if(i==null)return;slots[i]=null;renderSlots();renderCmp();renderRows()};
+const AC=[['rank','Rank',1],['name','Name'],['members','Players',1],['peak_power','Total peak power',1],['avg_power','Average peak power',1],['peak_army','Total peak army',1],['kills','Total kills',1],['avg_kills','Average kills',1],['troops_lost','Total troops lost',1],['kills_delta_30d','Kills change 30d',1],['top','Top player']];
+function renderAlliances(){
+  const L=[...A.values()],{k,d}=asort,txt=k==='name'||k==='top';
+  L.sort((a,b)=>{let x=a[k],y=b[k];if(txt)return d*String(x).localeCompare(String(y));if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return d*(x-y)});
+  $('athead').innerHTML='<tr>'+AC.map(c=>`<th class="${c[2]?'n':''} ${asort.k===c[0]?'on':''}" data-k="${c[0]}">${c[1]}${asort.k===c[0]?(asort.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
+  $('atbody').innerHTML=L.map((a,i)=>`<tr style="cursor:default"><td class="n na">${i+1}</td><td>${esc(a.name)}</td><td class="n">${a.members}</td><td class="n">${fmt(a.peak_power)}</td><td class="n">${fmt(a.avg_power)}</td><td class="n">${fmt(a.peak_army)}</td><td class="n">${fmt(a.kills)}</td><td class="n">${fmt(a.avg_kills)}</td><td class="n">${fmt(a.troops_lost)}</td><td class="n">${dl(a.kills_delta_30d)}</td><td>${esc(a.top)}</td></tr>`).join('')||'<tr><td colspan="11" class="na" style="padding:24px;text-align:center">No alliance data found in this file.</td></tr>';
+  $('acount').textContent=`(${L.length})`;
+}
+$('athead').onclick=e=>{
+  const k=e.target.closest('th')?.dataset.k;if(!k||k==='rank')return;
+  asort=asort.k===k?{k,d:-asort.d}:{k,d:(k==='name'||k==='top')?1:-1};renderAlliances();
+};
+(async()=>{
+  if(location.protocol==='file:')return;
+  let r;try{r=await fetch('lastz_players_enriched.csv?t='+Date.now(),{cache:'no-store'})}catch(e){return}
+  if(!r.ok)return;
+  const lm=r.headers.get('Last-Modified'),d=lm?new Date(lm):null;
+  try{load(build(parseCSV(await r.text())),'lastz_players_enriched.csv',d&&!isNaN(d)?d:null)}
+  catch(e){$('err').textContent=e.message}
+})();
+})();
+</script>
+</body>
+</html>
