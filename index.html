@@ -35,6 +35,7 @@ button{cursor:pointer}button:hover{border-color:var(--acc)}
 .cmp th:first-child,.cmp td:first-child{text-align:left;color:var(--mut)}
 .cmp th{font-weight:600}
 .best{color:var(--acc);font-weight:600}
+.rk{color:var(--mut);font-weight:400;font-size:12px;margin-right:6px}
 .bar{display:flex;height:12px;border-radius:3px;overflow:hidden;background:var(--panel2);min-width:120px}
 .bar i{display:block}
 .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:12px;margin-top:8px}
@@ -121,7 +122,6 @@ summary h2{margin:0}details[open]>summary{margin-bottom:10px}
         <label>Min peak power<input id="fp" placeholder="e.g. 50m"></label>
         <label>Min kills<input id="fk" placeholder="e.g. 100k"></label>
         <label>Min VIP level<input id="fv" inputmode="numeric" placeholder="e.g. 10"></label>
-        <label>Min SvS wins<input id="fw" inputmode="numeric" placeholder="e.g. 3"></label>
       </div>
       <div class="wrap"><table class="pl"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
       <div class="pager"><button id="prev">Previous</button><span id="pg"></span><button id="next">Next</button></div>
@@ -135,12 +135,13 @@ summary h2{margin:0}details[open]>summary{margin-bottom:10px}
 (()=>{
 const $=id=>document.getElementById(id);
 const NUM=['peak_power','buildings','science','heroes','vehicle','peak_army','hq_level','kills','troops_lost','battles_won','battles_lost','vip_level','power_delta_30d','kills_delta_30d','hist_days','svs_wins'];
-const COLS=[['rank','Rank',1],['name','Name'],['ally','Alliance'],['hq_level','HQ',1],['peak_power','Peak power',1],['kills','Kills',1],['troops_lost','Troops lost',1],['win','Win rate',1],['vip_level','VIP',1],['svs_wins','SvS wins',1],['kills_delta_30d','Kills Change 30d',1]];
+const COLS=[['rank','Rank',1],['name','Name'],['ally','Alliance'],['hq_level','HQ',1],['peak_power','Peak power',1],['t10','T10',1],['kills','Kills',1],['troops_lost','Troops lost',1],['win','Win rate',1],['vip_level','VIP',1],['kills_delta_30d','Kills Change 30d',1]];
 const BREAK=[['buildings','Buildings'],['science','Science'],['heroes','Heroes'],['peak_army','Army'],['vehicle','Vehicle']];
 const SC=['--c0','--c1','--c2','--c3'];
 const PAGE=100;
 const SVS={'405':9}; /* SvS victories per server (capital battles), not in the CSV: add or edit entries here */
 const AP=20;
+const T10_ARMY=130e6; /* a player counts as T10 when peak army is over this */
 let lastInfo={},S='all',SV=[],apage=0,P=[],byUid=new Map(),view=[],slots=[null,null,null,null],sort={k:'peak_power',d:-1},page=0;
 
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -185,7 +186,7 @@ function build(rows){
     const o={};h.forEach((k,i)=>o[k]=r[i]);
     const p={uid:String(o.uid||'').trim(),name:(o.name||'').trim()||'(unnamed)',server:String(o.server||'').trim()||'?',alliance:(o.alliance||'').trim(),alliance_name:(o.alliance_name||'').trim()};
     if(!p.uid)continue;
-    NUM.forEach(k=>p[k]=toNum(o[k]));if(svsKey)p.svs_wins=toNum(o[svsKey]);
+    NUM.forEach(k=>p[k]=toNum(o[k]));if(svsKey)p.svs_wins=toNum(o[svsKey]);p.t10=p.peak_army==null?null:(p.peak_army>T10_ARMY?1:0);
     {const t=p.alliance.replace(/^\[|\]$/g,'');p.ally=p.alliance_name?(t?'['+t+'] '+p.alliance_name:p.alliance_name):(t?'['+t+']':'—')}
     const bw=p.battles_won||0,bl=p.battles_lost||0;
     p.win=(p.battles_won==null&&p.battles_lost==null)?null:bw/Math.max(1,bw+bl);
@@ -199,15 +200,19 @@ function load(list,label,when){
   SV=[...new Set(P.map(p=>p.server))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   buildServers();
   const opts=SV.map(v=>`<option value="${esc(v)}">Server ${esc(v)}</option>`).join('');
-  $('srv').innerHTML='<option value="all">All servers</option>'+opts;
+  $('srv').innerHTML='<option value="all">All servers</option><option value="385-416">Servers 385-416</option><option value="417-448">Servers 417-448</option>'+opts;
   $('fs').innerHTML='<option value="">All servers</option>'+opts;
   $('afs').innerHTML='<option value="">All servers</option>'+opts;
-  const wn=$('warn');if(lastInfo.svsKey)wn.classList.add('hide');else{wn.textContent='No capital wins column was found in this file, so SvS Wins show a dash. Columns found: '+lastInfo.cols.join(', ');wn.classList.remove('hide')}
+  const wn=$('warn'),wp=[];if(!lastInfo.svsKey)wp.push('No capital wins column was found, so SvS Wins show a dash.');if(!lastInfo.cols.includes('peak_army'))wp.push('No peak_army column was found, so T10 figures are blank.');if(wp.length){wn.textContent=wp.join(' ')+' Columns found: '+lastInfo.cols.join(', ');wn.classList.remove('hide')}else wn.classList.add('hide')
   $('srv').classList.remove('hide');$('drop').classList.add('hide');$('app').classList.remove('hide');
-  const h=decodeURIComponent(location.hash.slice(1));
-  setServer(S!=='all'&&SV.includes(S)?S:(SV.includes(h)?h:'all'));
+  let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}
+  setServer(S!=='all'&&validSel(S)?S:(validSel(h)?h:'all'));
 }
-const inScope=p=>S==='all'||p.server===S;
+const RANGES=['385-416','417-448'];
+const isRange=v=>RANGES.includes(v),isMulti=v=>v==='all'||isRange(v),multi=()=>isMulti(S);
+function inSel(sv){if(S==='all')return true;if(isRange(S)){const [a,b]=S.split('-').map(Number),n=Number(sv);return n>=a&&n<=b}return sv===S}
+const validSel=x=>x==='all'||isRange(x)||SV.includes(x);
+const inScope=p=>inSel(p.server);
 function hueOf(v){const n=Number(v);return Math.round((isNaN(n)?[...v].reduce((a,c)=>a*31+c.charCodeAt(0),7):n*137.508)%360)}
 function theme(v){
   const r=document.documentElement.style,all=['--acc','--red','--line','--panel','--panel2','--hov','--hdr','--c0','--c1','--c2','--c3','--k0','--k1','--k2','--k3','--k4'];
@@ -220,12 +225,12 @@ function theme(v){
 }
 function setServer(v,push){
   S=v;theme(v);$('srv').value=v;
-  const t='LAST Z: SURVIVAL SHOOTER '+(v==='all'?'ALL SERVERS':'SERVER '+v);$('ttl').textContent=t;document.title=t;
-  if(push)history.replaceState(null,'','#'+encodeURIComponent(v));
-  if(v!=='all'){if(sort.k==='server')sort={k:'peak_power',d:-1};if(asort.k==='server')asort={k:'peak_power',d:-1}}
+  const t='LAST Z: SURVIVAL SHOOTER '+(v==='all'?'ALL SERVERS':isRange(v)?'SERVERS '+v:'SERVER '+v);$('ttl').textContent=t;document.title=t;
+  if(push){try{history.replaceState(null,'','#'+encodeURIComponent(v))}catch(e){}}
+  if(!isMulti(v)){if(sort.k==='server')sort={k:'peak_power',d:-1};if(asort.k==='server')asort={k:'peak_power',d:-1}}
   const base=P.filter(inScope);
   slots=slots.map(id=>{const p=byUid.get(id);return p&&inScope(p)?id:null});
-  $('fsw').classList.toggle('hide',v!=='all');$('fs').value='';$('afsw').classList.toggle('hide',v!=='all');$('afs').value='';
+  const mu=isMulti(v),so='<option value="">All servers</option>'+SV.filter(inSel).map(x=>`<option value="${esc(x)}">Server ${esc(x)}</option>`).join('');$('fs').innerHTML=so;$('afs').innerHTML=so;$('fsw').classList.toggle('hide',!mu);$('afsw').classList.toggle('hide',!mu);
   const al=[...new Set(base.map(p=>p.ally))].sort((a,b)=>a.localeCompare(b));
   $('fa').innerHTML='<option value="">All alliances</option>'+al.map(a=>`<option>${esc(a)}</option>`).join('');
   $('plist').innerHTML=base.map(p=>`<option value="${esc(p.name)} (${esc(p.id)})">`).join('');
@@ -243,17 +248,19 @@ function median(a){if(!a.length)return null;a=[...a].sort((x,y)=>x-y);const m=a.
 function renderKpis(L){
   const sum=k=>L.reduce((s,p)=>s+(p[k]||0),0);
   const pw=sum('peak_power'),ki=sum('kills');
+  const kn=L.filter(p=>p.t10!=null).length,t10n=L.filter(p=>p.t10===1).length;
   const pc=L.filter(p=>p.peak_power!=null).length,kc=L.filter(p=>p.kills!=null).length;
   const k=[['Total players',L.length.toLocaleString(),1,''],
     ['Total peak power',fmt(pw),1,'Average '+fmt(pc?pw/pc:null)],
     ['Total kills',fmt(ki),1,'Average '+fmt(kc?ki/kc:null)],
+    ['T10 Players',kn?t10n.toLocaleString():'—',1,kn?(L.length?(t10n/L.length*100).toFixed(1):'0.0')+'% of players':'No peak army data'],
     ['SvS Victories',svKpi(),0,'']];
   $('kpis').innerHTML=k.map(x=>`<div class="kpi ${x[2]?'main':''}"><span>${x[0]}</span><b>${x[1]}</b>${x[3]?`<small>${x[3]}</small>`:''}</div>`).join('');
 }
 
 /* Compare */
 let A=new Map(),asort={k:'peak_power',d:-1};
-const PM=[['hq_level','HQ level',v=>v==null?'—':v,1],['peak_power','Peak power',fmt,1],['peak_army','Peak army',fmt,1],['kills','Kills',fmt,1],['troops_lost','Troops lost',fmt,0],['win','Win rate',pct,1],['svs_wins','SvS wins',v=>v??'—',1],['kills_delta_30d','Kills change 30d',v=>fmt(v,1),1]];
+const PM=[['hq_level','HQ level',v=>v==null?'—':v,1],['peak_power','Peak power',fmt,1],['peak_army','Peak army',fmt,1],['t10','T10',v=>v==null?'—':v?'✓ Yes':'✗ No',1],['kills','Kills',fmt,1],['troops_lost','Troops lost',fmt,0],['win','Win rate',pct,1],['kills_delta_30d','Kills change 30d',v=>fmt(v,1),1]];
 function addCompare(uid){
   cm='players';$('cmode').value='players';
   if(slots.includes(uid)){renderSlots();renderCmp();return}
@@ -264,18 +271,19 @@ function addCompare(uid){
 function slotsHTML(arr,list,ph,lab){
   return arr.map((v,i)=>`<div class="slot ${list?'':'dd'}" style="--sc:var(${SC[i]})"><input ${list?`list="${list}"`:'autocomplete="off"'} data-i="${i}" placeholder="${ph} ${i+1}" value="${v?esc(lab(v)):''}" aria-label="${ph} ${i+1}"><button data-x="${i}" title="Clear slot" aria-label="Clear slot ${i+1}">×</button></div>`).join('');
 }
-function cmpTable(sel,M,empty,bk){
+function cmpTable(sel,M,empty,bk,pool){
   if(!sel.length)return `<p class="note">${empty}</p>`;
   let h='<table class="cmp"><thead><tr><th></th>'+sel.map(s=>`<th style="border-bottom:3px solid var(${SC[s.i]})">${esc(s.title)}<div class="note">${esc(s.sub)}</div></th>`).join('')+'</tr></thead><tbody>';
   const best=(vals,hi)=>{const ok=vals.filter(v=>v!=null);return hi&&ok.length>1&&sel.length>1?Math.max(...ok):null};
+  const rank=(k,v)=>(!pool||typeof v!=='number'||k==='t10')?'':'<span class="rk">#'+(1+pool.filter(x=>x[k]!=null&&x[k]>v).length)+'</span>';
   for(const [k,l,f,hi] of M){
     const vals=sel.map(s=>s.d[k]),b=best(vals,hi);
-    h+=`<tr><td>${tc(l)}</td>`+vals.map(v=>`<td class="num ${b!=null&&v===b?'best':''}">${f(v)}</td>`).join('')+'</tr>';
+    h+=`<tr><td>${tc(l)}</td>`+vals.map(v=>`<td class="num ${b!=null&&v===b?'best':''}">${rank(k,v)}${f(v)}</td>`).join('')+'</tr>';
   }
   h+='<tr><td colspan="'+(sel.length+1)+'" style="padding-top:16px;color:var(--tx);font-weight:600">'+tc(bk)+'</td></tr>';
   for(const [k,l] of BREAK){
     const vals=sel.map(s=>s.d[k]),b=best(vals,1);
-    h+=`<tr><td>${tc(l)}</td>`+vals.map(v=>`<td class="num ${b!=null&&v===b?'best':''}">${fmt(v)}</td>`).join('')+'</tr>';
+    h+=`<tr><td>${tc(l)}</td>`+vals.map(v=>`<td class="num ${b!=null&&v===b?'best':''}">${rank(k,v)}${fmt(v)}</td>`).join('')+'</tr>';
   }
   h+='<tr><td>Share Of Components</td>'+sel.map(s=>{
     const t=BREAK.reduce((a,[k])=>a+(s.d[k]||0),0);
@@ -285,17 +293,17 @@ function cmpTable(sel,M,empty,bk){
 }
 let cm='players',aSl=[null,null,null,null],sSl=[null,null,null,null];
 const arrOf=()=>cm==='players'?slots:cm==='alliances'?aSl:sSl;
-const AMc=[['members','Players',v=>v,1],['svs_wins','SvS wins',v=>v??'—',1],['peak_power','Total peak power',fmt,1],['avg_power','Average peak power',fmt,1],['peak_army','Total peak army',fmt,1],['kills','Total kills',fmt,1],['avg_kills','Average kills',fmt,1],['troops_lost','Total troops lost',fmt,0],['win','Win rate',pct,1],['kills_delta_30d','Kills change 30d',v=>fmt(v,1),1],['top','Top player',v=>esc(v),0]];
+const AMc=[['members','Players',v=>v,1],['svs_wins','SvS wins',v=>v??'—',1],['t10s','T10s',v=>v,1],['t10pct','% With T10s',pct,1],['peak_power','Total peak power',fmt,1],['avg_power','Average peak power',fmt,1],['peak_army','Total peak army',fmt,1],['kills','Total kills',fmt,1],['avg_kills','Average kills',fmt,1],['troops_lost','Total troops lost',fmt,0],['win','Win rate',pct,1],['kills_delta_30d','Kills change 30d',v=>fmt(v,1),1],['top','Top player',v=>esc(v),0]];
 const CFG={
-  players:{list:'plist',ph:'Player',get:id=>byUid.get(id),lab:p=>p.name,M:PM,title:p=>p.name,sub:p=>p.ally+(S==='all'?' · Server '+p.server:''),empty:'Pick up to four players above, or click a row (or its + Compare button) in the table below.',bk:'Power breakdown'},
-  alliances:{list:'alist',ph:'Alliance',get:k=>A.get(k),lab:d=>d.name+(S==='all'?' · Server '+d.server:''),M:AMc,title:d=>d.name,sub:d=>d.members+(d.members===1?' player':' players')+(S==='all'?' · Server '+d.server:''),empty:'Pick up to four alliances above.',bk:'Power breakdown (alliance totals)'},
-  servers:{list:'svlist',ph:'Server',get:v=>SA.find(x=>x.server===v),lab:d=>'Server '+d.server,M:AMc,title:d=>'Server '+d.server,sub:d=>d.members+' players',empty:'Pick up to four servers above.',bk:'Power breakdown (server totals)'}
+  players:{list:'plist',ph:'Player',get:id=>byUid.get(id),lab:p=>p.name,M:PM,title:p=>p.name,sub:p=>p.ally+(multi()?' · Server '+p.server:''),empty:'Pick up to four players above, or click a row (or its + Compare button) in the table below.',bk:'Power breakdown',pool:()=>P.filter(inScope)},
+  alliances:{list:'alist',ph:'Alliance',get:k=>A.get(k),lab:d=>d.name+(multi()?' · Server '+d.server:''),M:AMc,title:d=>d.name,sub:d=>d.members+(d.members===1?' player':' players')+(multi()?' · Server '+d.server:''),empty:'Pick up to four alliances above.',bk:'Power breakdown (alliance totals)',pool:()=>[...A.values()]},
+  servers:{list:'svlist',ph:'Server',get:v=>SA.find(x=>x.server===v),lab:d=>'Server '+d.server,M:AMc,title:d=>'Server '+d.server,sub:d=>d.members+' players',empty:'Pick up to four servers above.',bk:'Power breakdown (server totals)',pool:()=>multi()?SA.filter(a=>inSel(a.server)):SA}
 };
 const labv=v=>{const x=CFG[cm].get(v);return x?CFG[cm].lab(x):''};
 function renderSlots(){$('slots').innerHTML=slotsHTML(arrOf(),CFG[cm].list,CFG[cm].ph,labv)}
 function renderCmp(){
   const c=CFG[cm],sel=arrOf().map((v,i)=>({x:c.get(v),i})).filter(o=>o.x).map(({x,i})=>({i,title:c.title(x),sub:c.sub(x),d:x}));
-  $('cmp').innerHTML=cmpTable(sel,c.M,c.empty,c.bk);
+  $('cmp').innerHTML=cmpTable(sel,c.M,c.empty,c.bk,c.pool());
 }
 function fillLists(){
   $('alist').innerHTML=[...A.values()].map(d=>`<option value="${esc(CFG.alliances.lab(d))}">`).join('');
@@ -303,14 +311,14 @@ function fillLists(){
 }
 function buildAlliances(){
   const m=new Map();
-  for(const p of P.filter(inScope)){if(p.ally==='—')continue;const key=S==='all'?p.server+'|'+p.ally:p.ally;if(!m.has(key))m.set(key,[]);m.get(key).push(p)}
+  for(const p of P.filter(inScope)){if(p.ally==='—')continue;const key=multi()?p.server+'|'+p.ally:p.ally;if(!m.has(key))m.set(key,[]);m.get(key).push(p)}
   A=new Map();
   for(const [key,L] of m){
     const cnt=k=>L.filter(p=>p[k]!=null).length,sum=k=>L.reduce((s,p)=>s+(p[k]||0),0);
     const d={name:L[0].ally,server:L[0].server,members:L.length,top:L.reduce((a,b)=>(b.peak_power||0)>(a.peak_power||0)?b:a).name};
     ['peak_power','peak_army','kills','troops_lost','kills_delta_30d','buildings','science','heroes','vehicle'].forEach(k=>d[k]=cnt(k)?sum(k):null);
     d.avg_power=cnt('peak_power')?d.peak_power/cnt('peak_power'):null;
-    d.avg_kills=cnt('kills')?d.kills/cnt('kills'):null;d.svs_wins=cnt('svs_wins')?Math.max(...L.map(p=>p.svs_wins||0)):null;
+    d.avg_kills=cnt('kills')?d.kills/cnt('kills'):null;d.svs_wins=cnt('svs_wins')?Math.max(...L.map(p=>p.svs_wins||0)):null;d.t10s=L.filter(p=>p.t10===1).length;d.t10pct=L.length?d.t10s/L.length:null;
     const w=sum('battles_won'),l=sum('battles_lost');d.win=(w||l)?w/Math.max(1,w+l):null;
     A.set(key,d);
   }
@@ -319,9 +327,9 @@ function buildAlliances(){
 
 /* Table */
 function apply(){
-  const base=P.filter(inScope),q=$('q').value.trim().toLowerCase(),fa=$('fa').value,fs=$('fs').value,fh=toNum($('fh').value)||0,fp=suffixNum($('fp').value),fk=suffixNum($('fk').value),fv=toNum($('fv').value)||0,fw=toNum($('fw').value)||0;
+  const base=P.filter(inScope),q=$('q').value.trim().toLowerCase(),fa=$('fa').value,fs=$('fs').value,fh=toNum($('fh').value)||0,fp=suffixNum($('fp').value),fk=suffixNum($('fk').value),fv=toNum($('fv').value)||0;
   view=base.filter(p=>(!q||p.name.toLowerCase().includes(q)||p.uid.includes(q)||p.ally.toLowerCase().includes(q)||p.alliance.toLowerCase().includes(q))
-    &&(S!=='all'||!fs||p.server===fs)&&(!fa||p.ally===fa)&&(p.hq_level||0)>=fh&&(p.peak_power||0)>=fp&&(p.kills||0)>=fk&&(p.vip_level||0)>=fv&&(p.svs_wins||0)>=fw);
+    &&(!multi()||!fs||p.server===fs)&&(!fa||p.ally===fa)&&(p.hq_level||0)>=fh&&(p.peak_power||0)>=fp&&(p.kills||0)>=fk&&(p.vip_level||0)>=fv);
   doSort();page=0;renderKpis(view);renderRows();
   const f=view.length!==base.length;
   $('count').textContent=f?`(${view.length.toLocaleString()} of ${base.length.toLocaleString()} match; KPIs follow the filter)`:`(${base.length.toLocaleString()})`;
@@ -335,16 +343,16 @@ function doSort(){
     return d*(x-y);
   });
 }
-const cols=()=>S==='all'?[COLS[0],COLS[1],['server','Server'],...COLS.slice(2)]:COLS;
+const cols=()=>multi()?[COLS[0],COLS[1],['server','Server'],...COLS.slice(2)]:COLS;
 function renderHead(){
   $('thead').innerHTML='<tr>'+cols().map(c=>`<th class="${c[2]?'n':''} ${sort.k===c[0]?'on':''}" data-k="${c[0]}">${tc(c[1])}${sort.k===c[0]?(sort.d>0?' ▲':' ▼'):''}</th>`).join('')+'<th></th></tr>';
 }
 const dl=v=>v==null?'<span class="na">—</span>':`<span class="${v>0?'up':v<0?'dn':''}">${fmt(v,1)}</span>`;
 function renderRows(){
   renderHead();
-  const all=S==='all',pages=Math.max(1,Math.ceil(view.length/PAGE));if(page>=pages)page=pages-1;
+  const all=multi(),pages=Math.max(1,Math.ceil(view.length/PAGE));if(page>=pages)page=pages-1;
   const rows=view.slice(page*PAGE,page*PAGE+PAGE);
-  $('tbody').innerHTML=rows.map((p,i)=>`<tr data-u="${esc(p.id)}" class="${slots.includes(p.id)?'sel':''}"><td class="n na">${page*PAGE+i+1}</td><td>${esc(p.name)}</td>${all?`<td>${esc(p.server)}</td>`:''}<td>${esc(p.ally)}</td><td class="n">${p.hq_level??'—'}</td><td class="n">${fmt(p.peak_power)}</td><td class="n">${fmt(p.kills)}</td><td class="n">${fmt(p.troops_lost)}</td><td class="n">${pct(p.win)}</td><td class="n">${p.vip_level??'—'}</td><td class="n">${p.svs_wins??'—'}</td><td class="n">${dl(p.kills_delta_30d)}</td><td><button data-u="${esc(p.id)}">+ Compare</button></td></tr>`).join('')||`<tr><td colspan="${cols().length+1}" class="na" style="padding:24px;text-align:center">No players match these filters.</td></tr>`;
+  $('tbody').innerHTML=rows.map((p,i)=>`<tr data-u="${esc(p.id)}" class="${slots.includes(p.id)?'sel':''}"><td class="n na">${page*PAGE+i+1}</td><td>${esc(p.name)}</td>${all?`<td>${esc(p.server)}</td>`:''}<td>${esc(p.ally)}</td><td class="n">${p.hq_level??'—'}</td><td class="n">${fmt(p.peak_power)}</td><td class="n">${p.t10==null?'<span class="na">—</span>':p.t10?'<span class="up" title="Peak army over 130M">✓</span>':'<span class="dn" title="Peak army 130M or under">✗</span>'}</td><td class="n">${fmt(p.kills)}</td><td class="n">${fmt(p.troops_lost)}</td><td class="n">${pct(p.win)}</td><td class="n">${p.vip_level??'—'}</td><td class="n">${dl(p.kills_delta_30d)}</td><td><button data-u="${esc(p.id)}">+ Compare</button></td></tr>`).join('')||`<tr><td colspan="${cols().length+1}" class="na" style="padding:24px;text-align:center">No players match these filters.</td></tr>`;
   $('pg').textContent=`Page ${page+1} of ${pages}`;
   $('prev').disabled=page===0;$('next').disabled=page>=pages-1;
 }
@@ -356,7 +364,7 @@ $('file').onchange=e=>readFile(e.target.files[0]);
 ['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over')}));
 document.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
-['q','fa','fs','fh','fp','fk','fv','fw'].forEach(id=>$(id).addEventListener('input',apply));
+['q','fa','fs','fh','fp','fk','fv'].forEach(id=>$(id).addEventListener('input',apply));
 $('thead').onclick=e=>{
   const k=e.target.closest('th')?.dataset.k;if(!k||k==='rank')return;
   sort=sort.k===k?{k,d:-sort.d}:{k,d:['name','ally'].includes(k)?1:-1};
@@ -385,17 +393,17 @@ $('slots').onchange=e=>{
 };
 $('slots').onclick=e=>{const i=e.target.dataset.x;if(i==null)return;arrOf()[i]=null;renderSlots();renderCmp();renderRows()};
 $('cmode').onchange=e=>{cm=e.target.value;renderSlots();renderCmp()};
-const ACB=[['rank','Rank',1],['name','Name'],['members','Players',1],['svs_wins','SvS wins',1],['peak_power','Total peak power',1],['avg_power','Average peak power',1],['peak_army','Total peak army',1],['kills','Total kills',1],['avg_kills','Average kills',1],['troops_lost','Total troops lost',1],['kills_delta_30d','Kills change 30d',1],['top','Top player']];
-const acols=()=>S==='all'?[ACB[0],ACB[1],['server','Server'],...ACB.slice(2)]:ACB;
+const ACB=[['rank','Rank',1],['name','Name'],['members','Players',1],['svs_wins','SvS wins',1],['t10s','T10s',1],['t10pct','% with T10s',1],['peak_power','Total peak power',1],['avg_power','Average peak power',1],['peak_army','Total peak army',1],['kills','Total kills',1],['avg_kills','Average kills',1],['troops_lost','Total troops lost',1],['kills_delta_30d','Kills change 30d',1],['top','Top player']];
+const acols=()=>multi()?[ACB[0],ACB[1],['server','Server'],...ACB.slice(2)]:ACB;
 const atxt=k=>k==='name'||k==='top'||k==='server';
 function renderAlliances(){
-  const all=S==='all',{k,d}=asort,fq=$('aq').value.trim().toLowerCase(),fsv=$('afs').value,fpp=suffixNum($('ap').value),fkk=suffixNum($('ak').value),faw=toNum($('aw').value)||0;
+  const all=multi(),{k,d}=asort,fq=$('aq').value.trim().toLowerCase(),fsv=$('afs').value,fpp=suffixNum($('ap').value),fkk=suffixNum($('ak').value),faw=toNum($('aw').value)||0;
   const L=[...A.values()].filter(a=>(!fq||a.name.toLowerCase().includes(fq))&&(!all||!fsv||a.server===fsv)&&(a.peak_power||0)>=fpp&&(a.kills||0)>=fkk&&(a.svs_wins||0)>=faw);
   L.sort((a,b)=>{let x=a[k],y=b[k];if(atxt(k))return d*String(x).localeCompare(String(y),undefined,{numeric:true});if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return d*(x-y)});
   const pages=all?Math.max(1,Math.ceil(L.length/AP)):1;if(apage>=pages)apage=pages-1;
   const off=all?apage*AP:0,rows=all?L.slice(off,off+AP):L,nc=acols().length;
   $('athead').innerHTML='<tr>'+acols().map(c=>`<th class="${c[2]?'n':''} ${asort.k===c[0]?'on':''}" data-k="${c[0]}">${tc(c[1])}${asort.k===c[0]?(asort.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
-  $('atbody').innerHTML=rows.map((a,i)=>`<tr style="cursor:default"><td class="n na">${off+i+1}</td><td>${esc(a.name)}</td>${all?`<td>${esc(a.server)}</td>`:''}<td class="n">${a.members}</td><td class="n">${a.svs_wins??'—'}</td><td class="n">${fmt(a.peak_power)}</td><td class="n">${fmt(a.avg_power)}</td><td class="n">${fmt(a.peak_army)}</td><td class="n">${fmt(a.kills)}</td><td class="n">${fmt(a.avg_kills)}</td><td class="n">${fmt(a.troops_lost)}</td><td class="n">${dl(a.kills_delta_30d)}</td><td>${esc(a.top)}</td></tr>`).join('')||`<tr><td colspan="${nc}" class="na" style="padding:24px;text-align:center">No alliances match.</td></tr>`;
+  $('atbody').innerHTML=rows.map((a,i)=>`<tr style="cursor:default"><td class="n na">${off+i+1}</td><td>${esc(a.name)}</td>${all?`<td>${esc(a.server)}</td>`:''}<td class="n">${a.members}</td><td class="n">${a.svs_wins??'—'}</td><td class="n">${a.t10s}</td><td class="n">${pct(a.t10pct)}</td><td class="n">${fmt(a.peak_power)}</td><td class="n">${fmt(a.avg_power)}</td><td class="n">${fmt(a.peak_army)}</td><td class="n">${fmt(a.kills)}</td><td class="n">${fmt(a.avg_kills)}</td><td class="n">${fmt(a.troops_lost)}</td><td class="n">${dl(a.kills_delta_30d)}</td><td>${esc(a.top)}</td></tr>`).join('')||`<tr><td colspan="${nc}" class="na" style="padding:24px;text-align:center">No alliances match.</td></tr>`;
   $('acount').textContent=L.length===A.size?`(${A.size})`:`(${L.length} of ${A.size} match)`;
   $('apager').classList.toggle('hide',!all||pages<2);
   $('apg').textContent=`Page ${apage+1} of ${pages}`;$('aprev').disabled=apage===0;$('anext').disabled=apage>=pages-1;
@@ -407,28 +415,28 @@ $('athead').onclick=e=>{
 $('aprev').onclick=()=>{apage--;renderAlliances()};
 $('anext').onclick=()=>{apage++;renderAlliances()};
 let SA=[],ssort={k:'peak_power',d:-1};
-const SCOLS=[['rank','Rank',1],['server','Server'],['alliances','Alliances',1],['members','Players',1],['svs_wins','SvS wins',1],['peak_power','Peak power',1],['avg_power','Average peak power',1],['peak_army','Peak army',1],['kills','Kills',1],['avg_kills','Average kills',1],['troops_lost','Troops lost',1],['kills_delta_30d','Kills change 30d',1],['top','Top player']];
-function svKpi(){const g=v=>SA.find(x=>x.server===v)?.svs_wins;return S==='all'?(SV.length&&SV.every(v=>g(v)!=null)?SV.reduce((a,v)=>a+g(v),0):'—'):(g(S)??'—')}
+const SCOLS=[['rank','Rank',1],['server','Server'],['alliances','Alliances',1],['members','Players',1],['svs_wins','SvS wins',1],['t10s','T10s',1],['t10pct','% with T10s',1],['peak_power','Peak power',1],['avg_power','Average peak power',1],['peak_army','Peak army',1],['kills','Kills',1],['avg_kills','Average kills',1],['troops_lost','Troops lost',1],['kills_delta_30d','Kills change 30d',1],['top','Top player']];
+function svKpi(){const g=v=>SA.find(x=>x.server===v)?.svs_wins;if(multi()){const sc=SV.filter(inSel);return sc.length&&sc.every(v=>g(v)!=null)?sc.reduce((a,v)=>a+g(v),0):'—'}return g(S)??'—'}
 function buildServers(){
   SA=SV.map(v=>{
     const L=P.filter(p=>p.server===v),cnt=k=>L.filter(p=>p[k]!=null).length,sum=k=>L.reduce((s,p)=>s+(p[k]||0),0);
     const d={server:v,members:L.length,svs_wins:cnt('svs_wins')?Math.max(...L.map(p=>p.svs_wins||0)):(v in SVS?SVS[v]:null),top:L.reduce((a,b)=>(b.peak_power||0)>(a.peak_power||0)?b:a).name};
     ['peak_power','peak_army','kills','troops_lost','kills_delta_30d','buildings','science','heroes','vehicle'].forEach(k=>d[k]=cnt(k)?sum(k):null);
-    d.alliances=new Set(L.filter(p=>p.ally!=='—').map(p=>p.ally)).size;
+    d.alliances=new Set(L.filter(p=>p.ally!=='—').map(p=>p.ally)).size;d.t10s=L.filter(p=>p.t10===1).length;d.t10pct=L.length?d.t10s/L.length:null;
     d.avg_power=cnt('peak_power')?d.peak_power/cnt('peak_power'):null;d.avg_kills=cnt('kills')?d.kills/cnt('kills'):null;
     const w=sum('battles_won'),l=sum('battles_lost');d.win=(w||l)?w/Math.max(1,w+l):null;
     return d;
   });
 }
 function renderServers(){
-  $('svsec').classList.toggle('hide',S!=='all');
-  if(S!=='all')return;
+  $('svsec').classList.toggle('hide',!multi());
+  if(!multi())return;
   const {k,d}=ssort,tx=k==='server'||k==='top',fq=$('sq').value.trim().toLowerCase(),fp=toNum($('sp').value)||0,fw=toNum($('sw').value)||0,fpp=suffixNum($('spp').value),fkk=suffixNum($('sk').value);
-  const L=SA.filter(a=>(!fq||('server '+a.server).toLowerCase().includes(fq))&&a.members>=fp&&(a.svs_wins||0)>=fw&&(a.peak_power||0)>=fpp&&(a.kills||0)>=fkk);
+  const SS=SA.filter(a=>inSel(a.server)),L=SS.filter(a=>(!fq||('server '+a.server).toLowerCase().includes(fq))&&a.members>=fp&&(a.svs_wins||0)>=fw&&(a.peak_power||0)>=fpp&&(a.kills||0)>=fkk);
   L.sort((a,b)=>{let x=a[k],y=b[k];if(tx)return d*String(x).localeCompare(String(y),undefined,{numeric:true});if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return d*(x-y)});
   $('svthead').innerHTML='<tr>'+SCOLS.map(c=>`<th class="${c[2]?'n':''} ${ssort.k===c[0]?'on':''}" data-k="${c[0]}">${tc(c[1])}${ssort.k===c[0]?(ssort.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
-  $('svtbody').innerHTML=L.map((a,i)=>`<tr data-sv="${esc(a.server)}" title="Click to open this server"><td class="n na">${i+1}</td><td style="color:hsl(${hueOf(a.server)} 72% 58%);font-weight:600">Server ${esc(a.server)}</td><td class="n">${a.alliances}</td><td class="n">${a.members}</td><td class="n">${a.svs_wins??'—'}</td><td class="n">${fmt(a.peak_power)}</td><td class="n">${fmt(a.avg_power)}</td><td class="n">${fmt(a.peak_army)}</td><td class="n">${fmt(a.kills)}</td><td class="n">${fmt(a.avg_kills)}</td><td class="n">${fmt(a.troops_lost)}</td><td class="n">${dl(a.kills_delta_30d)}</td><td>${esc(a.top)}</td></tr>`).join('')||`<tr><td colspan="${SCOLS.length}" class="na" style="padding:24px;text-align:center">No servers match.</td></tr>`;
-  $('svcount').textContent=L.length===SA.length?`(${SA.length})`:`(${L.length} of ${SA.length} match)`;
+  $('svtbody').innerHTML=L.map((a,i)=>`<tr data-sv="${esc(a.server)}" title="Click to open this server"><td class="n na">${i+1}</td><td style="color:hsl(${hueOf(a.server)} 72% 58%);font-weight:600">Server ${esc(a.server)}</td><td class="n">${a.alliances}</td><td class="n">${a.members}</td><td class="n">${a.svs_wins??'—'}</td><td class="n">${a.t10s}</td><td class="n">${pct(a.t10pct)}</td><td class="n">${fmt(a.peak_power)}</td><td class="n">${fmt(a.avg_power)}</td><td class="n">${fmt(a.peak_army)}</td><td class="n">${fmt(a.kills)}</td><td class="n">${fmt(a.avg_kills)}</td><td class="n">${fmt(a.troops_lost)}</td><td class="n">${dl(a.kills_delta_30d)}</td><td>${esc(a.top)}</td></tr>`).join('')||`<tr><td colspan="${SCOLS.length}" class="na" style="padding:24px;text-align:center">No servers match.</td></tr>`;
+  $('svcount').textContent=L.length===SS.length?`(${SS.length})`:`(${L.length} of ${SS.length} match)`;
 }
 $('svthead').onclick=e=>{
   const k=e.target.closest('th')?.dataset.k;if(!k||k==='rank')return;
@@ -438,7 +446,7 @@ $('svtbody').onclick=e=>{const v=e.target.closest('tr')?.dataset.sv;if(v)setServ
 ['sq','sp','sw','spp','sk'].forEach(id=>$(id).addEventListener('input',renderServers));
 ['aq','afs','ap','ak','aw'].forEach(id=>$(id).addEventListener('input',()=>{apage=0;renderAlliances()}));
 (async()=>{
-  if(location.protocol==='file:')return;
+  try{if(location.protocol==='file:')return}catch(e){return}
   let r;try{r=await fetch('lastz_players_enriched.csv?t='+Date.now(),{cache:'no-store'})}catch(e){return}
   if(!r.ok)return;
   const lm=r.headers.get('Last-Modified'),d=lm?new Date(lm):null;
